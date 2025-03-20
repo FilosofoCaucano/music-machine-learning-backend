@@ -2,8 +2,8 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from ..models import Instrument
-from ..serializers import InstrumentSerializer
+from Core.Models import Instrument
+from ..Serializers import InstrumentSerializer
 
 class InstrumentInfoView(APIView):
     def get(self, request, instrument_id, format=None):

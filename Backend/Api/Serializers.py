@@ -1,6 +1,8 @@
 # backend/api/serializers.py
 from rest_framework import serializers
-from Models.py import AudioFile, Instrument
+from Core.Models import AudioFile, Instrument
+
+
 
 class AudioFileSerializer(serializers.ModelSerializer):
     class Meta:

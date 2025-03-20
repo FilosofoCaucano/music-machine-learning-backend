@@ -1,7 +1,13 @@
-from django.urls import path
-from .Views import AudioFileUploadView, InstrumentListView
+# backend/InstrumentoAndino/urls.py
+from django.contrib import admin
+from django.urls import path, include
+from django.http import HttpResponse
 
 urlpatterns = [
-    path('upload/', AudioFileUploadView.as_view(), name='upload'),
-    path('instruments/', InstrumentListView.as_view(), name='instruments'),
+    path('', lambda request: HttpResponse("<h1>Bienvenido al backend</h1>")),
+    path('admin/', admin.site.urls),
+    path('api/', include('Api.Urls')),
 ]
+
+
+

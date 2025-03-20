@@ -3,7 +3,9 @@ import os
 import sys
 
 def main():
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'andean_instruments.settings.development')
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'InstrumentoAndino.Settings.Development')
+
+
     try:
         from django.core.management import execute_from_command_line
     except ImportError as exc:
