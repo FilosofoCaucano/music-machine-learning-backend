@@ -10,7 +10,7 @@ from Utils.Audio_processor import audio_to_spectrogram
 
 # 🔥 Cargar modelo SVM una sola vez en memoria para optimizar rendimiento
 try:
-    SVM_MODEL = joblib.load("ML/Models/svm_instrumentos.pkl")
+    SVM_MODEL = joblib.load("ML/Notebooks/svm_instrumentos.pkl")
     print("Modelo SVM cargado exitosamente.")
 except Exception as e:
     SVM_MODEL = None

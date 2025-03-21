@@ -22,7 +22,7 @@ DATABASES = {
     }
 }
 
-ROOT_URLCONF = 'InstrumentoAndino.Urls'
+ROOT_URLCONF = 'InstrumentoAndino.urls'
 
 # 🔥 CORS configurable desde variables de entorno
 CORS_ALLOW_ALL_ORIGINS = os.getenv("CORS_ALLOW_ALL", "True") == "True"
