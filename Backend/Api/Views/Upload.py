@@ -35,4 +35,8 @@ class AudioUploadView(APIView):
             }, status=status.HTTP_201_CREATED)
 
         except Exception as e:
-            return Response({'error': f'Error al subir el archivo: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            # Aquí se imprime el error completo para hacer más fácil la depuración
+            import traceback
+            print("❌ Error al procesar el archivo:")
+            traceback.print_exc()  # Esto te ayudará a ver más detalles en la consola
+            return Response({'error': f'Error al subir el archivo, verifica: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
