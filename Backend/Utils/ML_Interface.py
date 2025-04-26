@@ -1,40 +1,58 @@
-# backend/Utils/ML_Interface.py
-
 import os
 import joblib
 import librosa
 import numpy as np
+import matplotlib
+matplotlib.use('Agg')  # Evita errores por falta de interfaz gráfica
 import matplotlib.pyplot as plt
 import io
 import base64
 import librosa.display
-from django.apps import apps
 from Utils.Audio_processor import audio_to_spectrogram
 
-# 📌 BASE_DIR apunta al directorio Backend/
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # → /Backend
-MODEL_PATH = os.path.join(BASE_DIR, 'Api', 'ML', 'svm_instrumentos.pkl')
+# 📍 Ruta base del proyecto
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# 🔍 Verificación útil para depurar
-print(f"📁 Ruta absoluta al modelo: {os.path.abspath(MODEL_PATH)}")
-print(f"📦 ¿Existe el archivo?: {os.path.exists(MODEL_PATH)}")
+# 🎯 Modelos preentrenados
+SVM_PATH = os.path.join(BASE_DIR, 'Api', 'ML', 'svm_instrumentos.pkl')
+CNN_PATH = os.path.join(BASE_DIR, 'Api', 'ML', 'multiclass_model.h5')
+ENSEMBLE_PATH = os.path.join(BASE_DIR, 'Api', 'ML', 'modelo_ensamblado.h5')
 
-# 🔥 Cargar modelo SVM una sola vez en memoria
+# ✅ Cargar modelo SVM
 try:
-    SVM_MODEL = joblib.load(MODEL_PATH)
-    print("✅ Modelo SVM cargado exitosamente desde:", MODEL_PATH)
+    SVM_MODEL = joblib.load(SVM_PATH)
+    print("✅ Modelo SVM cargado desde:", SVM_PATH)
 except Exception as e:
     SVM_MODEL = None
-    print(f"❌ Error al cargar el modelo SVM: {e}")
+    print(f"❌ Error cargando modelo SVM: {e}")
 
-# 🔹 Lista de instrumentos compatibles
+# ✅ Cargar modelo CNN
+try:
+    from tensorflow.keras.models import load_model
+    CNN_MODEL = load_model(CNN_PATH)
+    print("✅ Modelo CNN cargado desde:", CNN_PATH)
+except Exception as e:
+    CNN_MODEL = None
+    print(f"❌ Error cargando modelo CNN: {e}")
+
+# ✅ Cargar modelo Ensemble
+try:
+    ENSEMBLE_MODEL = load_model(ENSEMBLE_PATH)  # 👈 Usa load_model de Keras
+    print("✅ Modelo Ensemble cargado desde:", ENSEMBLE_PATH)
+except Exception as e:
+    ENSEMBLE_MODEL = None
+    print(f"❌ Error cargando modelo Ensemble: {e}")
+
+
+# 🎵 Etiquetas de instrumentos
 INSTRUMENTS = [
     "Bandola", "Charango", "Guitarra", "Requinto", "Bombo", "Cajon",
     "Chajchas", "Guacharaca", "Ocarina", "Quena", "Toyo", "Zampoña"
 ]
 
+# 🔍 Utilidades
+
 def extract_mfcc(file_path):
-    """Extrae MFCCs para el modelo SVM"""
     try:
         y, sr = librosa.load(file_path, sr=22050)
         mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=13)
@@ -45,7 +63,6 @@ def extract_mfcc(file_path):
         return None
 
 def generate_spectrogram(file_path):
-    """Genera un espectrograma mel y lo devuelve en formato Base64"""
     try:
         y, sr = librosa.load(file_path, sr=22050)
         spectrogram = librosa.feature.melspectrogram(y=y, sr=sr, n_mels=128)
@@ -60,85 +77,17 @@ def generate_spectrogram(file_path):
         buffer = io.BytesIO()
         plt.savefig(buffer, format='png')
         buffer.seek(0)
-        spectrogram_image = base64.b64encode(buffer.getvalue()).decode('utf-8')
+        image_base64 = base64.b64encode(buffer.getvalue()).decode('utf-8')
         plt.close()
 
-        return spectrogram_image
+        return image_base64
     except Exception as e:
         print(f"❌ Error en generate_spectrogram: {e}")
         return None
 
-def classify_with_svm(audio_path):
-    """Clasifica un audio con el modelo SVM"""
-    if SVM_MODEL is None:
-        print("❌ Modelo SVM no disponible.")
-        return "Error", [], None
-
-    print("🔍 Clasificando con SVM...")
-    features = extract_mfcc(audio_path)
-    if features is None:
-        print("⚠️ No se pudieron extraer características MFCC.")
-        return "Error", [], None
-
-    try:
-        prediction = SVM_MODEL.predict([features])[0]  # El resultado puede ser índice o nombre
-
-        # 🔄 Compatibilidad: índice o nombre como salida
-        if isinstance(prediction, str):
-            detected_instrument = prediction
-            instrument_index = INSTRUMENTS.index(prediction) if prediction in INSTRUMENTS else -1
-        else:
-            instrument_index = int(prediction)
-            detected_instrument = INSTRUMENTS[instrument_index]
-
-        predictions = [0] * len(INSTRUMENTS)
-        if instrument_index != -1:
-            predictions[instrument_index] = 1.0
-
-        print(f"🎵 Instrumento detectado (SVM): {detected_instrument}")
-        return detected_instrument, predictions, None
-    except Exception as e:
-        print(f"❌ Error durante la predicción SVM: {e}")
-        return "Error", [], None
-
-def classify_with_cnn(audio_path):
-    """Clasifica un audio con el modelo CNN"""
-    model = apps.get_app_config('Api').MULTICLASS_MODEL
-    if model is None:
-        print("❌ Modelo CNN no disponible.")
-        return "Error", [], None
-
-    print("🔍 Generando espectrograma para CNN...")
-    spectrogram = audio_to_spectrogram(audio_path)
-    if spectrogram is None:
-        print("⚠️ Error generando espectrograma.")
-        return "Error", [], None
-
-    try:
-        predictions = model.predict(spectrogram)[0]
-        detected_class = int(np.argmax(predictions))
-        detected_instrument = INSTRUMENTS[detected_class]
-        spectrogram_image = generate_spectrogram(audio_path)
-
-        print(f"🎵 Instrumento detectado (CNN): {detected_instrument}")
-        return detected_instrument, predictions.tolist(), spectrogram_image
-    except Exception as e:
-        print(f"❌ Error durante la predicción CNN: {e}")
-        return "Error", [], None
-
-def identify_instrument(audio_path, model_type):
-    """Clasifica un audio según el modelo seleccionado"""
-    print(f"📦 Modelo seleccionado: {model_type}")
-    if model_type == "svm":
-        return classify_with_svm(audio_path)
-    else:
-        return classify_with_cnn(audio_path)
-    
 def generate_waveform(file_path):
-    """Genera una imagen de la forma de onda del audio en formato Base64"""
     try:
         y, sr = librosa.load(file_path, sr=22050)
-
         plt.figure(figsize=(10, 2))
         librosa.display.waveshow(y, sr=sr)
         plt.title('Forma de onda')
@@ -147,14 +96,113 @@ def generate_waveform(file_path):
         buffer = io.BytesIO()
         plt.savefig(buffer, format='png')
         buffer.seek(0)
-        waveform_image = base64.b64encode(buffer.getvalue()).decode('utf-8')
+        image_base64 = base64.b64encode(buffer.getvalue()).decode('utf-8')
         plt.close()
 
-        return waveform_image
+        return image_base64
     except Exception as e:
-        import traceback
-        print("❌ Error en generate_waveform:")
-        traceback.print_exc()
+        print("❌ Error en generate_waveform:", e)
         return None
 
-    
+# 🔎 Clasificadores
+
+def classify_with_svm(audio_path):
+    if SVM_MODEL is None:
+        print("❌ Modelo SVM no disponible.")
+        return "Error", [], None
+
+    features = extract_mfcc(audio_path)
+    if features is None:
+        return "Error", [], None
+
+    try:
+        prediction = SVM_MODEL.predict([features])[0]
+        if isinstance(prediction, str):
+            instrument = prediction
+            index = INSTRUMENTS.index(prediction) if prediction in INSTRUMENTS else -1
+        else:
+            index = int(prediction)
+            instrument = INSTRUMENTS[index]
+
+        probabilities = [0] * len(INSTRUMENTS)
+        if index != -1:
+            probabilities[index] = 1.0
+
+        print(f"🎵 Instrumento detectado (SVM): {instrument}")
+        return instrument, probabilities, None
+    except Exception as e:
+        print(f"❌ Error en classify_with_svm: {e}")
+        return "Error", [], None
+
+def classify_with_cnn(audio_path):
+    if CNN_MODEL is None:
+        print("❌ Modelo CNN no disponible.")
+        return "Error", [], None, None
+
+    spectrogram_input = audio_to_spectrogram(audio_path)
+    if spectrogram_input is None:
+        return "Error", [], None, None
+
+    try:
+        predictions = CNN_MODEL.predict(spectrogram_input)[0]
+        index = int(np.argmax(predictions))
+        instrument = INSTRUMENTS[index]
+        spectrogram_image = generate_spectrogram(audio_path)
+        waveform_image = generate_waveform(audio_path)
+
+        print(f"🎵 Instrumento detectado (CNN): {instrument}")
+        return instrument, predictions.tolist(), spectrogram_image, waveform_image
+    except Exception as e:
+        print(f"❌ Error en classify_with_cnn: {e}")
+        return "Error", [], None, None
+
+def classify_with_ensemble(audio_path):
+    if ENSEMBLE_MODEL is None:
+        print("❌ Modelo Ensemble no disponible.")
+        return "Error", [], None, None
+
+    spectrogram_input = audio_to_spectrogram(audio_path)
+    if spectrogram_input is None:
+        return "Error", [], None, None
+
+    try:
+        predictions = ENSEMBLE_MODEL.predict(spectrogram_input)[0]
+        index = int(np.argmax(predictions))
+        instrument = INSTRUMENTS[index]
+        spectrogram_image = generate_spectrogram(audio_path)
+        waveform_image = generate_waveform(audio_path)
+
+        print(f"🎵 Instrumento detectado (Ensemble): {instrument}")
+        return instrument, predictions.tolist(), spectrogram_image, waveform_image
+    except Exception as e:
+        print(f"❌ Error en classify_with_ensemble: {e}")
+        return "Error", [], None, None
+
+# 🔧 Función principal
+
+def identify_instrument(audio_path, selected_model):
+    try:
+        # Cargar y procesar el archivo de audio
+        y, sr = librosa.load(audio_path, sr=16000)
+
+        # Generar las imágenes base64
+        spectrogram_image = generate_spectrogram(audio_path)  # Espectrograma
+        waveform_image = generate_waveform(audio_path)  # Waveform
+
+        if selected_model == "svm":
+            # Predicción SVM
+            instrument, probabilities, _ = classify_with_svm(audio_path)
+        elif selected_model == "ensemble":
+            # Predicción Ensemble
+            instrument, probabilities, spectrogram_image, waveform_image = classify_with_ensemble(audio_path)
+        else:
+            # Predicción CNN
+            instrument, probabilities, spectrogram_image, waveform_image = classify_with_cnn(audio_path)
+
+        return instrument, probabilities, spectrogram_image, waveform_image
+
+    except Exception as e:
+        print(f"❌ Error en identify_instrument: {e}")
+        return "Error", [], None, None
+
+
