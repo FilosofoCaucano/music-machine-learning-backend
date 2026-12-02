@@ -278,3 +278,6 @@ GitHub.sublime-settings
 !.vscode/launch.json 
 !.vscode/extensions.json 
 .history
+# Modelos SVM grandes (>100MB, no caben en GitHub)
+svm_instrumentos.pkl
+svm_instrumentos.h5
