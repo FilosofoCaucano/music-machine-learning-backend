@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 import io
 import base64
 import librosa.display
+from tensorflow.keras.models import load_model
 from Utils.Audio_processor import audio_to_spectrogram
 
 # 📍 Ruta base del proyecto
@@ -28,11 +29,9 @@ except Exception as e:
     print(f"❌ Error cargando modelo SVM: {e}")
 
 # ✅ Cargar modelo CNN
-# ✅ Cargar modelo CNN
 try:
-    from tensorflow.keras.models import load_model
     CNN_MODEL = load_model(CNN_PATH)
-    print("✅ Modelo CNN cargado desde:", CNN_PATH)   # <-- AQUÍ
+    print("✅ Modelo CNN cargado desde:", CNN_PATH)
 except Exception as e:
     CNN_MODEL = None
     print(f"❌ Error cargando modelo CNN: {e}")
@@ -40,11 +39,28 @@ except Exception as e:
 
 # ✅ Cargar modelo Ensemble
 try:
-    ENSEMBLE_MODEL = load_model(ENSEMBLE_PATH)  # 👈 Usa load_model de Keras
+    ENSEMBLE_MODEL = load_model(ENSEMBLE_PATH)
     print("✅ Modelo Ensemble cargado desde:", ENSEMBLE_PATH)
 except Exception as e:
     ENSEMBLE_MODEL = None
     print(f"❌ Error cargando modelo Ensemble: {e}")
+
+# ✅ Cargar los 12 modelos base del ensamblado una sola vez (evita recargarlos en cada request)
+BASE_MODEL_DIR = os.path.join(BASE_DIR, 'Api', 'ML')
+BASE_MODEL_NAMES = [
+    "bandola", "charango", "guitarra", "requinto", "bombo", "cajon",
+    "chajchas", "guacharaca", "ocarina", "quena", "toyo", "zampoña"
+]
+
+BASE_MODELS = {}
+for _name in BASE_MODEL_NAMES:
+    try:
+        _model_path = os.path.join(BASE_MODEL_DIR, f"modelo_{_name}.h5")
+        BASE_MODELS[_name] = load_model(_model_path)
+        print(f"✅ Modelo base '{_name}' cargado desde:", _model_path)
+    except Exception as e:
+        BASE_MODELS[_name] = None
+        print(f"❌ Error cargando modelo base '{_name}': {e}")
 
 
 # 🎵 Etiquetas de instrumentos
@@ -114,17 +130,14 @@ def classify_with_ensemble(audio_path):
     if spectrogram_input is None:
         return "Error", [], None, None
 
-    base_model_dir = os.path.join(BASE_DIR, 'Api', 'ML')
-    model_names = [
-        "bandola", "charango", "guitarra", "requinto", "bombo", "cajon",
-        "chajchas", "guacharaca", "ocarina", "quena", "toyo", "zampoña"
-    ]
-
     base_probs = []
-    for name in model_names:
+    for name in BASE_MODEL_NAMES:
+        model = BASE_MODELS.get(name)
+        if model is None:
+            print(f"⚠️ Modelo base '{name}' no disponible.")
+            base_probs.append(0.0)
+            continue
         try:
-            model_path = os.path.join(base_model_dir, f"modelo_{name}.h5")
-            model = load_model(model_path)
             prob = float(model.predict(spectrogram_input, verbose=0)[0][0])
         except Exception as e:
             print(f"⚠️ Falló modelo {name}: {e}")
@@ -134,8 +147,8 @@ def classify_with_ensemble(audio_path):
     base_probs_array = np.array(base_probs).reshape(1, -1)
     predictions = ENSEMBLE_MODEL.predict(base_probs_array, verbose=0)[0]
 
-    label_path = os.path.join(base_model_dir, "ensemble_labels_order.txt")
-    with open(label_path) as f:
+    label_path = os.path.join(BASE_MODEL_DIR, "ensemble_labels_order.txt")
+    with open(label_path, encoding="utf-8") as f:
         ordered_labels = [line.strip() for line in f.readlines()]
 
     index = int(np.argmax(predictions))
