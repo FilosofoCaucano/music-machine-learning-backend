@@ -1,6 +1,10 @@
+[![Cover: a low-poly model of the project](docs/cover.jpg)](https://main.dvp96gnnlun1.amplifyapp.com/projects/andean-instruments.html)
+
 # Andean Musical Instrument Recognition
 
 Upload a `.wav` recording and find out which of 12 instruments used in Andean music is playing. This repository holds the machine-learning notebooks and the Django REST API; the web app lives in [music-machine-learning-frontend](https://github.com/FilosofoCaucano/music-machine-learning-frontend).
+
+**[The story of this project, with pictures](https://main.dvp96gnnlun1.amplifyapp.com/projects/andean-instruments.html)**
 
 This is my undergraduate thesis, *Identificación de instrumentos de música andina utilizando técnicas de Machine Learning* (Universidad del Valle, Colombia, 2025). It is open access: [university repository](https://hdl.handle.net/10893/38602) · [Minciencias record](https://kujane.minciencias.gov.co/Record/UNIVALLE2_da5daec358c329dd7276a2fe337d4203).
 
