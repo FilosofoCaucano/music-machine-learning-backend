@@ -98,3 +98,7 @@ They check that each model gets its audio prepared exactly as in its notebook, a
 ## Resumen en español
 
 Trabajo de grado de Willian David Correa Valencia (Universidad del Valle, 2025). El sistema recibe un audio `.wav` e identifica cuál de 12 instrumentos de la música andina suena. Se compararon tres enfoques con 6.900 audios; el mejor, una CNN que combina espectrogramas y MFCC, alcanzó un 97 % de exactitud en la prueba.
+
+## Resumo em português
+
+Trabalho de conclusão de curso de Willian David Correa Valencia (Universidad del Valle, Colômbia, 2025). O sistema recebe um áudio `.wav` e identifica qual de 12 instrumentos da música andina está tocando. Foram comparadas três abordagens com 6.900 áudios; a melhor, uma CNN que combina espectrogramas e MFCC, alcançou 97% de acurácia no teste.
