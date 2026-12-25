@@ -1,0 +1,51 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: Backend
+    env:
+      PYTHONUTF8: "1"
+      TF_CPP_MIN_LOG_LEVEL: "3"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: Backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test
+      - name: The production settings load
+        run: python manage.py check
+        env:
+          DJANGO_SETTINGS_MODULE: InstrumentoAndino.Settings.Production
+          DJANGO_SECRET_KEY: only-for-this-check
+          DB_ENGINE: django.db.backends.sqlite3
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t andean-instruments Backend
+      - name: Ask the container about a recording
+        run: |
+          docker run -d -p 8000:8000 --name api andean-instruments
+          for i in $(seq 40); do curl -sf http://localhost:8000/ > /dev/null && break; sleep 1; done
+          id=$(curl -sf -F file=@Backend/tests/audio/chajchas.wav http://localhost:8000/api/upload/ | jq .audio_id)
+          curl -s "http://localhost:8000/api/identify/$id/" | jq -e '.instrument == "Chajchas"' || { docker logs api; exit 1; }

@@ -1,46 +1,36 @@
-# backend/Utils/Audio_processor.py
+"""Prepara el audio para cada modelo, igual que en los cuadernos donde se entrenaron.
+
+Un modelo solo funciona si recibe los mismos números con los que aprendió. Un cambio aquí no da
+ningún error, pero tumba la exactitud. ML/evaluate.py la mide y tests/ vigila que no pase.
+"""
 import librosa
 import numpy as np
-import cv2  # OpenCV para redimensionar correctamente
 
-def audio_to_spectrogram(file_path, image_size=(128, 128), sr=16000):
-    """
-    Convierte un archivo de audio en un espectrograma Mel, normalizado y redimensionado.
+SIZE = 128
 
-    Parámetros:
-    - file_path: Ruta del archivo de audio.
-    - image_size: Tamaño deseado del espectrograma (por defecto 128x128).
-    - sr: Frecuencia de muestreo (default 16000).
 
-    Retorna:
-    - Un array numpy (1, 128, 128, 1) listo para el modelo de ML.
-    """
-    try:
-        # Cargar el audio
-        y, sr = librosa.load(file_path, sr=sr)
-        
-        # Generar el espectrograma mel con hop_length optimizado
-        hop_length = int(sr * 0.01)  # 10ms entre ventanas
-        mel_spec = librosa.feature.melspectrogram(y=y, sr=sr, n_mels=image_size[0], hop_length=hop_length)
-        
-        # Convertir a escala logarítmica (dB)
-        log_mel_spec = librosa.power_to_db(mel_spec, ref=np.max)
+def mel_decibels(path, sr=16000):
+    """Espectrograma mel de 128 bandas en decibeles: los primeros 128 cuadros, o rellenado con ceros."""
+    signal, sr = librosa.load(path, sr=sr)
+    mel = librosa.power_to_db(librosa.feature.melspectrogram(y=signal, sr=sr, n_mels=SIZE), ref=np.max)
+    missing = SIZE - mel.shape[1]
+    return np.pad(mel, ((0, 0), (0, missing))) if missing > 0 else mel[:, :SIZE]
 
-        # Redimensionar correctamente con OpenCV
-        resized_spec = cv2.resize(log_mel_spec, image_size, interpolation=cv2.INTER_AREA)
 
-        # Normalizar entre 0 y 1 (manejo seguro de valores constantes)
-        min_val, max_val = resized_spec.min(), resized_spec.max()
-        if max_val > min_val:
-            normalized_spec = (resized_spec - min_val) / (max_val - min_val)
-        else:
-            normalized_spec = np.zeros(image_size)  # En caso de que min y max sean iguales
+def cnn_input(path):
+    """El espectrograma entre 0 y 1, y el promedio de 20 MFCC tal como sale, sin normalizar."""
+    mel = mel_decibels(path)
+    mel = (mel - mel.min()) / (mel.max() - mel.min() + 1e-6)
+    signal, sr = librosa.load(path, sr=16000)
+    mfcc = librosa.feature.mfcc(y=signal, sr=sr, n_mfcc=20).mean(axis=1)
+    return {"spec_input": mel[np.newaxis, ..., np.newaxis], "mfcc_input": mfcc[np.newaxis]}
 
-        # Dar forma final `(1, 128, 128, 1)`
-        input_spec = normalized_spec.reshape((1, image_size[0], image_size[1], 1))
 
-        return input_spec
+def ensemble_input(path):
+    """El espectrograma en decibeles, sin pasarlo a 0-1."""
+    return mel_decibels(path)[np.newaxis, ..., np.newaxis]
 
-    except Exception as e:
-        print(f"Error en audio_to_spectrogram: {e}")
-        return None
+
+def svm_input(path):
+    """El espectrograma a la frecuencia original del archivo, aplanado en una sola fila."""
+    return mel_decibels(path, sr=None).reshape(1, -1)

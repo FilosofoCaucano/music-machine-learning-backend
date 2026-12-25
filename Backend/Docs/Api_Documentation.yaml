@@ -1,75 +1,79 @@
-openapi: 3.0.0
+openapi: 3.0.3
 info:
-  title: Andean Instrument Identifier API
-  version: 1.0.0
-  description: API for identifying Andean musical instruments from audio samples
+  title: Andean instrument recognition API
+  version: 1.1.0
+  description: Upload a recording and find out which of 12 instruments used in Andean music is playing.
 
 paths:
-  /api/upload:
+  /api/upload/:
     post:
-      summary: Upload an audio file
+      summary: Upload a recording
       requestBody:
+        required: true
         content:
           multipart/form-data:
             schema:
               type: object
+              required: [file]
               properties:
                 file:
                   type: string
                   format: binary
       responses:
-        "200":
-          description: Successful upload
+        "201":
+          description: The recording was saved
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: integer
+                  message: { type: string }
+                  audio_id: { type: integer }
+                  file_url: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
 
-  /api/identify/{audio_id}:
+  /api/identify/{audio_id}/:
     get:
-      summary: Identify instrument in an uploaded audio file
+      summary: Name the instrument in an uploaded recording
       parameters:
         - in: path
           name: audio_id
           required: true
-          schema:
-            type: integer
+          schema: { type: integer }
+        - in: query
+          name: model
+          schema: { type: string, enum: [cnn, ensemble, svm], default: cnn }
       responses:
         "200":
-          description: Successful identification
+          description: The answer of the model
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  instrument:
-                    type: string
+                  instrument: { type: string, example: Quena }
+                  instruments:
+                    type: array
+                    description: The 12 instruments, in the order of `probabilities`
+                    items: { type: string }
+                  probabilities:
+                    type: array
+                    items: { type: number, minimum: 0, maximum: 1 }
+                  spectrogram: { type: string, description: PNG in base64 }
+                  waveform: { type: string, description: PNG in base64 }
+                  model_used: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
 
-  /api/instrument/{instrument_id}:
-    get:
-      summary: Get information about a specific instrument
-      parameters:
-        - in: path
-          name: instrument_id
-          required: true
+components:
+  responses:
+    Error:
+      description: What went wrong, in Spanish
+      content:
+        application/json:
           schema:
-            type: integer
-      responses:
-        "200":
-          description: Successful retrieval
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  name:
-                    type: string
-                  type:
-                    type: string
-                  description:
-                    type: string
-                  origin:
-                    type: string
+            type: object
+            properties:
+              error: { type: string }
