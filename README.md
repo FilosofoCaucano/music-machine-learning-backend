@@ -2,6 +2,8 @@
 
 # Andean Musical Instrument Recognition
 
+[![tests](https://github.com/FilosofoCaucano/music-machine-learning-backend/actions/workflows/tests.yml/badge.svg)](https://github.com/FilosofoCaucano/music-machine-learning-backend/actions/workflows/tests.yml)
+
 Upload a `.wav` recording and find out which of 12 instruments used in Andean music is playing. This repository holds the machine-learning notebooks and the Django REST API; the web app lives in [music-machine-learning-frontend](https://github.com/FilosofoCaucano/music-machine-learning-frontend).
 
 **[The story of this project, with pictures](https://main.dvp96gnnlun1.amplifyapp.com/projects/andean-instruments.html)**
@@ -19,6 +21,8 @@ Three approaches, each tested on 1,380 clips (20% of the dataset):
 | Stacked ensemble | Outputs of 12 binary CNNs, one per instrument | 0.85 | 0.85 |
 
 The hardest pair is bombo and cajón, two low-pitched drums. For the CNN, bombo reaches an F1 of 0.86 and cajón 0.80; every other instrument is at 0.99 or above.
+
+`ML/evaluate.py` repeats the test of the CNN and the ensemble through the code of the API, clip by clip.
 
 Full reports: [CNN](ML/Notebooks/Entrenamiento_A_Multiclase.ipynb) · [SVM](ML/Notebooks/Entrenamiento_Maquina_Vectores.ipynb) · [ensemble](ML/Notebooks/Central_De_Entrenamiento.ipynb).
 
@@ -48,26 +52,47 @@ flowchart LR
 
 ## Running the API
 
-You need Python 3.11. The commands are for PowerShell on Windows, and the clone downloads about 500 MB of trained models.
+With Docker:
+
+```sh
+git clone --depth 1 https://github.com/FilosofoCaucano/music-machine-learning-backend.git
+cd music-machine-learning-backend
+docker build -t andean-instruments Backend
+docker run -p 8000:8000 andean-instruments
+```
+
+Or with Python 3.11, in PowerShell:
 
 ```powershell
-git clone https://github.com/FilosofoCaucano/music-machine-learning-backend.git
 cd music-machine-learning-backend/Backend
 py -3.11 -m venv venv
 venv\Scripts\activate
-pip install -r requirements_freeze.txt
+pip install -r requirements.txt
 python manage.py migrate
 python manage.py runserver
 ```
 
-The API runs at <http://127.0.0.1:8000>. Use `requirements_freeze.txt`, because the versions in `requirements.txt` no longer install.
+The clone downloads about 500 MB of trained models. The API runs at <http://127.0.0.1:8000>, and this asks it about one of the test recordings:
+
+```sh
+curl -F file=@Backend/tests/audio/chajchas.wav http://127.0.0.1:8000/api/upload/
+curl "http://127.0.0.1:8000/api/identify/1/?model=cnn"
+```
 
 The `svm` option also needs `svm_instrumentos.pkl` in `Backend/Api/ML/`. That file is too large for GitHub, but you can generate it with the SVM notebook and your own recordings.
 
+## Tests
+
+```sh
+cd Backend
+python manage.py test
+```
+
+They check that each model gets its audio prepared exactly as in its notebook, and that the API recognises four free recordings that are not in the dataset. GitHub runs them on Linux and Windows for every change, and builds the Docker image.
+
 ## Limitations
 
-- The notebooks include data augmentation (noise, pitch and speed changes) and split the data at random. Variants of one recording may fall in both training and test sets, so accuracy on new recordings could be lower.
-- The API does not yet preprocess audio for the CNN and the ensemble exactly as the notebooks do, so its predictions may be less accurate than the table above.
+- The dataset comes from few recordings, cut into clips and multiplied with noise, pitch and speed changes. The split is random, so variants of one recording fall in both the training and the test set, and new recordings are harder. On [29 free recordings](ML/external_recordings.csv) from outside the dataset, the CNN names the exact instrument in 12 and the right family (strings, percussion or wind) in 23.
 - Each clip gets a single label, so it does not separate instruments playing together.
 
 ## Resumen en español

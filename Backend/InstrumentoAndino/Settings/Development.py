@@ -22,8 +22,6 @@ DATABASES = {
     }
 }
 
-ROOT_URLCONF = 'InstrumentoAndino.urls'
-
 # 🔥 CORS configurable desde variables de entorno
 CORS_ALLOW_ALL_ORIGINS = os.getenv("CORS_ALLOW_ALL", "True") == "True"
 
@@ -45,7 +43,7 @@ LOGGING = {
     },
     'root': {
         'handlers': ['console'],
-        'level': 'DEBUG',  # Cambia a INFO o WARNING en producción
+        'level': 'INFO',  # Con DEBUG, numba escribe miles de líneas por audio
     },
 }
 

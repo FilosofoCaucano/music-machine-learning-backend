@@ -8,6 +8,9 @@ load_dotenv()
 
 DEBUG = False  # 🔥 Nunca activar DEBUG en producción
 
+# Aquí no hay clave de respaldo: sin esta variable, el servidor no arranca.
+SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+
 # 🔥 Seguridad mejorada: ALLOWED_HOSTS dinámico
 ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "your-domain.com").split(",")
 
