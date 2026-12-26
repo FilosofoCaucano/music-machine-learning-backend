@@ -92,7 +92,7 @@ They check that each model gets its audio prepared exactly as in its notebook, a
 
 ## Limitations
 
-- The dataset comes from few recordings, cut into clips and multiplied with noise, pitch and speed changes. The split is random, so variants of one recording fall in both the training and the test set, and new recordings are harder. On [29 free recordings](ML/external_recordings.csv) from outside the dataset, the CNN names the exact instrument in 12 and the right family (strings, percussion or wind) in 23.
+- The dataset comes from few recordings, cut into clips and multiplied with noise, pitch and speed changes. The split is random, so variants of one recording fall in both the training and the test set, and new recordings are harder. On [29 free recordings](ML/external_recordings.csv) from outside the dataset, the CNN names the exact instrument in 12 and the right family (strings, percussion or wind) in 23. [A later experiment](ML/Retrain) retrains the same network for those recordings and names 15.
 - Each clip gets a single label, so it does not separate instruments playing together.
 
 ## Resumen en español
